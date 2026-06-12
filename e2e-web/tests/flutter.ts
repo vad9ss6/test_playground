@@ -61,15 +61,44 @@ export async function waitForFlutter(page: Page): Promise<void> {
 /**
  * Type into a Flutter text field. The semantics wrapper contains a
  * disabled dummy <input>; the real editable is the enabled <input>
- * nested inside, and fill() on it goes through Flutter's text input
- * pipeline.
+ * nested inside.
+ *
+ * Two races make naive input flaky (both reproduced):
+ * - programmatic fill() can lose the whole value: the engine's
+ *   focus/value sync ignores it (consistent on slow CI runners);
+ * - click + immediate typing can drop the first keystrokes while the
+ *   focus handshake (DOM -> framework -> editing host) completes.
+ * So: click, wait for an editable to actually hold focus, type, then
+ * verify the focused element's value and retry on mismatch — the
+ * focused <input> is the element Flutter reads from, so its value is
+ * the source of truth.
  */
 export async function fillField(
   page: Page,
   id: string,
   value: string,
 ): Promise<void> {
-  await byId(page, id).locator('input:not([disabled])').fill(value);
+  const input = byId(page, id).locator('input:not([disabled])');
+  for (let attempt = 1; ; attempt++) {
+    await input.click();
+    await page.waitForFunction(
+      () => document.activeElement instanceof HTMLInputElement,
+      undefined,
+      { timeout: 5_000 },
+    );
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Delete');
+    await page.keyboard.type(value, { delay: 30 });
+    const actual = await page.evaluate(
+      () => (document.activeElement as HTMLInputElement).value,
+    );
+    if (actual === value) return;
+    if (attempt >= 3) {
+      throw new Error(
+        `fillField(${id}): expected "${value}", field holds "${actual}"`,
+      );
+    }
+  }
 }
 
 export async function login(
