@@ -1,0 +1,17 @@
+# APP_ID передаётся из Makefile: Android и iOS имеют разные bundle id.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: "email_field"
+- inputText: "test@test.com"
+- tapOn:
+    id: "password_field"
+- inputText: "123456"
+- hideKeyboard
+- tapOn:
+    id: "login_button"
+- assertVisible:
+    id: "welcome_text"
+- assertVisible: "Welcome, test@test.com"
