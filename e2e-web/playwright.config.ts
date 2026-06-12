@@ -35,7 +35,7 @@ export default defineConfig({
     cwd: '..',
     url: 'http://localhost:8080',
     timeout: 180_000,
-    reuseExistingServer: true,
+    reuseExistingServer: !process.env.CI,
     stdout: 'ignore',
     stderr: 'pipe',
   },
